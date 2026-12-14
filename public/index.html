@@ -2,72 +2,1096 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PDF Chatbot</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chatbot</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; padding: 0 10px; }
-    #chat { border: 1px solid #ccc; height: 400px; overflow-y: auto; padding: 10px; margin-bottom: 10px; }
-    .msg { margin: 8px 0; padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; }
-    .user { background: #d9ecff; text-align: right; }
-    .bot { background: #f0f0f0; }
-    #row { display: flex; gap: 8px; }
-    #input { flex: 1; padding: 8px; }
-    button { padding: 8px 16px; }
+    :root {
+      --bg-page: #f3f5fa;
+      --bg-shell: rgba(255, 255, 255, 0.88);
+      --bg-elevated: #ffffff;
+      --bg-muted: #eef1f7;
+      --bg-chip: #f8faff;
+      --bg-chip-hover: #eef2ff;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --border-subtle: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.14);
+
+      --accent-start: #4f46e5;
+      --accent-end: #0284c7;
+      --accent-soft: rgba(79, 70, 229, 0.1);
+      --accent-ring: rgba(79, 70, 229, 0.25);
+
+      --user-bubble: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+      --user-text: #ffffff;
+      --bot-bubble: #ffffff;
+      --bot-text: #0f172a;
+
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #b91c1c;
+
+      --status-ok: #10b981;
+      --shadow-shell: 0 24px 60px -15px rgba(15, 23, 42, 0.12), 0 4px 18px -4px rgba(15, 23, 42, 0.06);
+      --shadow-bubble: 0 2px 10px rgba(15, 23, 42, 0.05);
+
+      --radius-shell: 24px;
+      --radius-bubble: 18px;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #0b1020;
+      --bg-shell: rgba(17, 24, 39, 0.86);
+      --bg-elevated: #161f33;
+      --bg-muted: #1e293b;
+      --bg-chip: #182238;
+      --bg-chip-hover: #22304d;
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.24);
+
+      --accent-soft: rgba(99, 102, 241, 0.18);
+      --accent-ring: rgba(99, 102, 241, 0.35);
+
+      --bot-bubble: #1a243b;
+      --bot-text: #e2e8f0;
+
+      --error-bg: rgba(127, 29, 29, 0.35);
+      --error-border: rgba(248, 113, 113, 0.35);
+      --error-text: #fca5a5;
+
+      --shadow-shell: 0 28px 70px -15px rgba(0, 0, 0, 0.6);
+      --shadow-bubble: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background: var(--bg-page);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Ambient gradient orbs */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.45;
+    }
+
+    .orb-1 {
+      width: 420px;
+      height: 420px;
+      top: -120px;
+      left: -80px;
+      background: radial-gradient(circle, rgba(79, 70, 229, 0.42), transparent 70%);
+    }
+
+    .orb-2 {
+      width: 460px;
+      height: 460px;
+      bottom: -140px;
+      right: -90px;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.35), transparent 70%);
+    }
+
+    /* Main chat container */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 860px;
+      height: min(90vh, 820px);
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-shell);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-shell);
+      box-shadow: var(--shadow-shell);
+      overflow: hidden;
+    }
+
+    /* Header */
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.55);
+    }
+
+    .brand-avatar svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .status-line {
+      margin: 2px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--status-ok);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-text-btn,
+    .icon-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    .icon-text-btn {
+      padding: 8px 12px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+    }
+
+    .icon-text-btn svg,
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .icon-text-btn:hover,
+    .icon-btn:hover {
+      background: var(--bg-chip-hover);
+      border-color: var(--border-strong);
+    }
+
+    .icon-text-btn:active,
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Theme icons */
+    .icon-sun {
+      display: none;
+    }
+
+    [data-theme="dark"] .icon-sun {
+      display: block;
+    }
+
+    [data-theme="dark"] .icon-moon {
+      display: none;
+    }
+
+    /* Chat feed */
+    .chat-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-feed::-webkit-scrollbar {
+      width: 7px;
+    }
+
+    .chat-feed::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .chat-feed::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+
+    /* Welcome / Empty State */
+    .welcome-state[hidden] {
+      display: none;
+    }
+
+    .welcome-state {
+      margin: auto 0;
+      text-align: center;
+      padding: 24px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: fadeSlideUp 0.35s ease;
+    }
+
+    .welcome-badge {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: var(--accent-soft);
+      color: var(--accent-start);
+      display: grid;
+      place-items: center;
+      margin-bottom: 16px;
+    }
+
+    [data-theme="dark"] .welcome-badge {
+      color: #818cf8;
+    }
+
+    .welcome-badge svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .welcome-state h2 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .welcome-state p {
+      margin: 0 0 22px;
+      max-width: 440px;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .prompt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      max-width: 600px;
+    }
+
+    .prompt-chip {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chip);
+      color: var(--text-primary);
+      padding: 10px 15px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .prompt-chip:hover {
+      background: var(--bg-chip-hover);
+      border-color: var(--accent-start);
+      transform: translateY(-1px);
+    }
+
+    /* Message rows & bubbles */
+    .msg-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      max-width: 85%;
+      animation: fadeSlideUp 0.22s ease;
+    }
+
+    .msg-row.user {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .msg-row.bot {
+      align-self: flex-start;
+    }
+
+    .msg-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .msg-row.bot .msg-avatar {
+      background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+      color: #ffffff;
+    }
+
+    .msg-row.user .msg-avatar {
+      background: var(--bg-muted);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .msg-avatar svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .msg-body {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .msg-row.user .msg-body {
+      align-items: flex-end;
+    }
+
+    .msg-bubble {
+      padding: 12px 16px;
+      border-radius: var(--radius-bubble);
+      font-size: 0.94rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
+      box-shadow: var(--shadow-bubble);
+    }
+
+    .msg-row.user .msg-bubble {
+      background: var(--user-bubble);
+      color: var(--user-text);
+      border-bottom-right-radius: 5px;
+    }
+
+    .msg-row.bot .msg-bubble {
+      background: var(--bot-bubble);
+      color: var(--bot-text);
+      border: 1px solid var(--border-subtle);
+      border-bottom-left-radius: 5px;
+    }
+
+    .msg-row.bot.is-error .msg-bubble {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 4px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .copy-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+    }
+
+    .copy-btn svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    /* Typing indicator */
+    .typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 2px;
+    }
+
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      animation: typingBounce 1.2s infinite ease-in-out;
+    }
+
+    .typing-dots span:nth-child(2) {
+      animation-delay: 0.16s;
+    }
+
+    .typing-dots span:nth-child(3) {
+      animation-delay: 0.32s;
+    }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 14px 22px 16px;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+    }
+
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 8px 8px 8px 14px;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+
+    .composer:focus-within {
+      background: var(--bg-elevated);
+      border-color: var(--accent-start);
+      box-shadow: 0 0 0 4px var(--accent-ring);
+    }
+
+    .composer textarea {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      resize: none;
+      max-height: 140px;
+      padding: 6px 0;
+      outline: none;
+    }
+
+    .composer textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .send-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.5);
+    }
+
+    .send-btn svg {
+      width: 18px;
+      height: 18px;
+      transform: translateX(-1px);
+    }
+
+    .send-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .send-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .composer-hint {
+      margin: 8px 4px 0;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .composer-hint kbd {
+      font-family: inherit;
+      font-size: 0.7rem;
+      padding: 1px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-muted);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes typingBounce {
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.45;
+      }
+      30% {
+        transform: translateY(-5px);
+        opacity: 1;
+      }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 640px) {
+      body {
+        padding: 0;
+      }
+
+      .app-shell {
+        height: 100dvh;
+        max-width: 100%;
+        border-radius: 0;
+        border: none;
+      }
+
+      .chat-header {
+        padding: 12px 14px;
+      }
+
+      .icon-text-btn span {
+        display: none;
+      }
+
+      .icon-text-btn {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+      }
+
+      .chat-feed {
+        padding: 16px 14px;
+      }
+
+      .msg-row {
+        max-width: 92%;
+      }
+
+      .composer-wrap {
+        padding: 10px 14px 12px;
+      }
+
+      .composer-hint {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
-  <h2>PDF Chatbot</h2>
-  <div id="chat"></div>
-  <div id="row">
-    <input id="input" placeholder="Ask a question about the PDF...">
-    <button id="send">Send</button>
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
   </div>
 
+  <main class="app-shell">
+    <header class="chat-header">
+      <div class="brand">
+        <div class="brand-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>PDF Chatbot</h1>
+          <p class="status-line">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="statusText">Ready to answer</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="newChatBtn" class="icon-text-btn" type="button" title="Start a new chat session">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14"></path>
+            <path d="M5 12h14"></path>
+          </svg>
+          <span>New Chat</span>
+        </button>
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="chat" class="chat-feed" aria-live="polite" aria-label="Chat messages">
+      <div id="welcomeState" class="welcome-state">
+        <div class="welcome-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path>
+          </svg>
+        </div>
+        <h2>Ask anything about your document</h2>
+        <p>Start a conversation below or pick a quick prompt to explore key concepts and details.</p>
+        <div class="prompt-chips" role="group" aria-label="Suggested questions">
+          <button type="button" class="prompt-chip" data-prompt="Summarize the main topic and purpose.">
+            Summarize the main topic
+          </button>
+          <button type="button" class="prompt-chip" data-prompt="What are the key takeaways?">
+            What are the key takeaways?
+          </button>
+          <button type="button" class="prompt-chip" data-prompt="Explain the main steps or methodology.">
+            Explain the methodology
+          </button>
+          <button type="button" class="prompt-chip" data-prompt="What conclusions or results are presented?">
+            Key conclusions &amp; results
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="composer-wrap">
+      <form id="chatForm" class="composer" novalidate>
+        <label class="sr-only" for="input">Ask a question about the PDF</label>
+        <textarea
+          id="input"
+          rows="1"
+          placeholder="Ask a question about the PDF..."
+          autocomplete="off"
+        ></textarea>
+        <button id="send" class="send-btn" type="submit" aria-label="Send message" title="Send message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </form>
+      <p class="composer-hint">Press <kbd>Enter</kbd> to send &middot; <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</p>
+    </footer>
+  </main>
+
   <script>
-    const chat = document.getElementById("chat");
-    const input = document.getElementById("input");
-    const button = document.getElementById("send");
+    (() => {
+      const chatFeed = document.getElementById("chat");
+      const welcomeState = document.getElementById("welcomeState");
+      const chatForm = document.getElementById("chatForm");
+      const input = document.getElementById("input");
+      const sendButton = document.getElementById("send");
+      const newChatBtn = document.getElementById("newChatBtn");
+      const themeToggleBtn = document.getElementById("themeToggleBtn");
+      const statusText = document.getElementById("statusText");
+      const promptChips = document.querySelectorAll(".prompt-chip");
 
-    // One id per page load = one chat. Refreshing the page starts a new chat.
-    const sessionId = crypto.randomUUID();
+      const THEME_STORAGE_KEY = "pdf_chatbot_theme";
 
-    function addMessage(text, who) {
-      const div = document.createElement("div");
-      div.className = "msg " + who;
-      div.textContent = text;
-      chat.appendChild(div);
-      chat.scrollTop = chat.scrollHeight;
-      return div;
-    }
-
-    async function send() {
-      const message = input.value.trim();
-      if (!message) return;
-
-      addMessage(message, "user");
-      input.value = "";
-      button.disabled = true;
-      const reply = addMessage("Thinking...", "bot");
-
-      try {
-        const response = await fetch("/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: message, session_id: sessionId })
-        });
-        if (!response.ok) throw new Error("Server error " + response.status);
-        const data = await response.json();
-        reply.textContent = data.answer;
-      } catch (error) {
-        reply.textContent = "Error: " + error.message;
+      function createSessionId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+          return window.crypto.randomUUID();
+        }
+        return "session-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
       }
 
-      button.disabled = false;
-      input.focus();
-    }
+      let sessionId = createSessionId();
+      let isSending = false;
 
-    button.addEventListener("click", send);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+      /* -------------------------------------------------------------
+       * Theme initialization & toggle
+       * ----------------------------------------------------------- */
+      function applyTheme(theme) {
+        if (theme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+        }
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved) {
+          applyTheme(saved);
+          return;
+        }
+        const prefersDark =
+          window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(prefersDark ? "dark" : "light");
+      }
+
+      themeToggleBtn.addEventListener("click", () => {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        const nextTheme = isDark ? "light" : "dark";
+        applyTheme(nextTheme);
+        localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      });
+
+      /* -------------------------------------------------------------
+       * Helpers
+       * ----------------------------------------------------------- */
+      function formatTime(date = new Date()) {
+        return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function scrollToBottom() {
+        chatFeed.scrollTop = chatFeed.scrollHeight;
+      }
+
+      function autoResizeInput() {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 140) + "px";
+      }
+
+      function hideWelcomeState() {
+        if (welcomeState && !welcomeState.hidden) {
+          welcomeState.hidden = true;
+        }
+      }
+
+      function showWelcomeState() {
+        if (welcomeState) {
+          welcomeState.hidden = false;
+        }
+      }
+
+      function setBusyState(busy) {
+        isSending = busy;
+        sendButton.disabled = busy;
+        input.disabled = busy;
+        statusText.textContent = busy ? "Thinking..." : "Ready to answer";
+      }
+
+      function createSvgIcon(type) {
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+
+        if (type === "bot") {
+          const path = document.createElementNS(svgNS, "path");
+          path.setAttribute(
+            "d",
+            "m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"
+          );
+          svg.appendChild(path);
+        } else if (type === "copy") {
+          const rect = document.createElementNS(svgNS, "rect");
+          rect.setAttribute("x", "9");
+          rect.setAttribute("y", "9");
+          rect.setAttribute("width", "13");
+          rect.setAttribute("height", "13");
+          rect.setAttribute("rx", "2");
+          rect.setAttribute("ry", "2");
+          const path = document.createElementNS(svgNS, "path");
+          path.setAttribute("d", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1");
+          svg.appendChild(rect);
+          svg.appendChild(path);
+        }
+
+        return svg;
+      }
+
+      function createCopyButton(getText) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "copy-btn";
+        btn.title = "Copy response";
+
+        const label = document.createElement("span");
+        label.textContent = "Copy";
+
+        btn.appendChild(createSvgIcon("copy"));
+        btn.appendChild(label);
+
+        btn.addEventListener("click", async () => {
+          const text = getText();
+          if (!text) return;
+          try {
+            await navigator.clipboard.writeText(text);
+            label.textContent = "Copied!";
+            setTimeout(() => {
+              label.textContent = "Copy";
+            }, 1600);
+          } catch {
+            label.textContent = "Failed";
+            setTimeout(() => {
+              label.textContent = "Copy";
+            }, 1600);
+          }
+        });
+
+        return btn;
+      }
+
+      /* -------------------------------------------------------------
+       * Message rendering
+       * ----------------------------------------------------------- */
+      function createMessageRow(who) {
+        hideWelcomeState();
+
+        const row = document.createElement("div");
+        row.className = "msg-row " + who;
+
+        const avatar = document.createElement("div");
+        avatar.className = "msg-avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        if (who === "bot") {
+          avatar.appendChild(createSvgIcon("bot"));
+        } else {
+          avatar.textContent = "You";
+        }
+
+        const body = document.createElement("div");
+        body.className = "msg-body";
+
+        const bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+
+        const timeEl = document.createElement("span");
+        timeEl.textContent = formatTime();
+        meta.appendChild(timeEl);
+
+        body.appendChild(bubble);
+        body.appendChild(meta);
+        row.appendChild(avatar);
+        row.appendChild(body);
+
+        chatFeed.appendChild(row);
+        scrollToBottom();
+
+        return { row, bubble, meta, timeEl };
+      }
+
+      function addUserMessage(text) {
+        const { bubble } = createMessageRow("user");
+        bubble.textContent = text;
+        scrollToBottom();
+      }
+
+      function addTypingBotMessage() {
+        const parts = createMessageRow("bot");
+        const dots = document.createElement("div");
+        dots.className = "typing-dots";
+        dots.setAttribute("aria-label", "Thinking");
+        dots.appendChild(document.createElement("span"));
+        dots.appendChild(document.createElement("span"));
+        dots.appendChild(document.createElement("span"));
+
+        parts.bubble.appendChild(dots);
+        scrollToBottom();
+        return parts;
+      }
+
+      function finalizeBotMessage(parts, text, isError = false) {
+        parts.bubble.textContent = text;
+        parts.timeEl.textContent = formatTime();
+
+        if (isError) {
+          parts.row.classList.add("is-error");
+        } else {
+          parts.meta.appendChild(createCopyButton(() => parts.bubble.textContent));
+        }
+
+        scrollToBottom();
+      }
+
+      /* -------------------------------------------------------------
+       * Backend communication (POST /chat)
+       * ----------------------------------------------------------- */
+      async function sendMessage(rawText) {
+        const message = (rawText !== undefined ? rawText : input.value).trim();
+        if (!message || isSending) return;
+
+        addUserMessage(message);
+        if (rawText === undefined) {
+          input.value = "";
+          autoResizeInput();
+        }
+
+        setBusyState(true);
+        const botParts = addTypingBotMessage();
+
+        try {
+          const response = await fetch("/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: message, session_id: sessionId })
+          });
+
+          if (!response.ok) {
+            throw new Error("Server error " + response.status);
+          }
+
+          const data = await response.json();
+          finalizeBotMessage(botParts, data.answer);
+        } catch (error) {
+          finalizeBotMessage(botParts, "Error: " + error.message, true);
+        } finally {
+          setBusyState(false);
+          input.focus();
+        }
+      }
+
+      /* -------------------------------------------------------------
+       * Event listeners
+       * ----------------------------------------------------------- */
+      chatForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        sendMessage();
+      });
+
+      input.addEventListener("input", autoResizeInput);
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage();
+        }
+      });
+
+      promptChips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const prompt = chip.getAttribute("data-prompt") || chip.textContent.trim();
+          sendMessage(prompt);
+        });
+      });
+
+      newChatBtn.addEventListener("click", () => {
+        if (isSending) return;
+        sessionId = createSessionId();
+
+        const messageRows = chatFeed.querySelectorAll(".msg-row");
+        messageRows.forEach((row) => row.remove());
+
+        showWelcomeState();
+        input.value = "";
+        autoResizeInput();
+        input.focus();
+      });
+
+      initTheme();
+      input.focus();
+    })();
   </script>
 </body>
 </html>
